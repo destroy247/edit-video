@@ -1,0 +1,16 @@
+{
+  "name": "edit-video",
+  "private": true,
+  "version": "1.0.0",
+  "author": "hlm",
+  "description": "Edit Video - Rust desktop and local media service",
+  "type": "module",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-isolation=none test/*.test.js"
+  }
+}

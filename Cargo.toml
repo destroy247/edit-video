@@ -1,0 +1,15 @@
+﻿[package]
+name = "edit-video"
+authors = ["hlm"]
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serde_json = "1"
+serde = {version="1",features=["derive"]}
+tao = "0.34"
+wry = "0.53"
+
+[profile.release]
+opt-level = 2
+strip = true

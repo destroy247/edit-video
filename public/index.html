@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edit Video · hlm</title>
+  <link rel="stylesheet" href="/styles.css" />
+<link rel="stylesheet" href="/timeline.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-dot"></div>
+      <div>
+        <h1>Edit Video <span class="author-credit">Tác giả: hlm</span></h1>
+        <p>Dựng video nhiều lớp</p>
+      </div>
+    </div>
+
+    <nav class="mode-tabs" role="tablist" aria-label="Chế độ Studio">
+      <button class="mode-tab active" data-tab="video" type="button">🎬 Video Hiệu Ứng (9:16)</button>
+      <button class="mode-tab" data-tab="jar" type="button">🏺 Tách Nền Hũ Quà (PNG)</button>
+      <button class="mode-tab" data-tab="tiktok" type="button">✂ Dựng video · TikTok · MP3</button>
+    <button class="mode-tab" data-tab="timeline" type="button">✦ Timeline Pro</button></nav>
+
+    <div class="topbar-actions">
+      <span id="statusBadge" class="status-badge">Sẵn sàng</span>
+      <button id="btnOpenOutputTop" class="btn btn-ghost btn-sm" type="button" title="Mở thư mục lưu tệp đã xuất">
+        Mở thư mục Output
+      </button>
+    </div>
+  </header>
+
+  <main id="videoStudioView" class="studio-layout">
+    <!-- LEFT PANEL -->
+    <aside class="panel panel-left">
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Video Đầu Vào</h2>
+        </div>
+        <div id="dropZone" class="drop-zone" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả video">
+          <input id="fileInput" type="file" accept="video/*,.mp4,.mov,.webm,.mkv,.avi" hidden />
+          <div class="drop-icon">🎬</div>
+          <div class="drop-title">Chọn hoặc kéo thả video vào đây</div>
+          <div class="drop-sub">Hỗ trợ MP4, MOV, WebM, MKV, AVI</div>
+        </div>
+
+        <div id="uploadProgressBox" class="progress-mini hidden">
+          <div class="progress-mini-bar"><div id="uploadProgressFill" style="width: 0%"></div></div>
+          <span id="uploadProgressText">Đang tải lên...</span>
+        </div>
+
+        <div id="videoInfoBox" class="video-info hidden">
+          <div class="video-filename" id="videoFileName">—</div>
+          <div class="badge-grid" id="videoBadges"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>2. Preset 1 Chạm (Idol TikTok)</h2>
+        </div>
+        <div class="preset-list">
+          <button class="preset-btn active" data-preset="xuanma" type="button">
+            <span class="preset-name">Kiểu Xuân Mã (Chuẩn)</span>
+            <span class="preset-desc">9:16 • Đặt đáy • Mờ nửa trên (43%)</span>
+          </button>
+          <button class="preset-btn" data-preset="fade-top-third" type="button">
+            <span class="preset-name">Mờ 1/3 Trên</span>
+            <span class="preset-desc">Ẩn 1/3 trên (33%) • Giữ rõ phần dưới</span>
+          </button>
+          <button class="preset-btn" data-preset="bottom-third-only" type="button">
+            <span class="preset-name">Chỉ Hiện 1/3 Dưới</span>
+            <span class="preset-desc">Ẩn 2/3 trên (55%) • Lộ mặt Idol</span>
+          </button>
+          <button class="preset-btn" data-preset="black-luma" type="button">
+            <span class="preset-name">Hiệu Ứng Nền Đen</span>
+            <span class="preset-desc">Xóa nền đen (Luma) + mờ nhẹ 1/3 trên</span>
+          </button>
+          <button class="preset-btn" data-preset="green-chroma" type="button">
+            <span class="preset-name">Xóa Phông Xanh Lá</span>
+            <span class="preset-desc">Chroma Key xanh + Despill + căn đáy</span>
+          </button>
+          <button class="preset-btn" data-preset="full-soft" type="button">
+            <span class="preset-name">Phủ Toàn Màn Mờ Nhẹ</span>
+            <span class="preset-desc">Fill 9:16 • Độ rõ 65% • Mờ 1/3 trên</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="card card-grow">
+        <div class="card-header">
+          <h2>Video Đã Xuất Gần Đây</h2>
+          <button id="btnRefreshOutputs" class="btn btn-ghost btn-xs" type="button">Làm mới</button>
+        </div>
+        <div id="recentOutputsList" class="recent-list">
+          <div class="empty-hint">Chưa có video nào được xuất.</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- CENTER STAGE -->
+    <section class="stage-column">
+      <div class="stage-toolbar">
+        <div class="toolbar-group">
+          <label for="backdropSelect">Nền kiểm tra:</label>
+          <select id="backdropSelect" class="select-sm">
+            <option value="idol">Phòng Live TikTok Mẫu</option>
+            <option value="custom-image">Ảnh Idol Của Bạn...</option>
+            <option value="checker">Nền Trong Suốt (Bàn cờ)</option>
+            <option value="black">Nền Đen</option>
+            <option value="white">Nền Trắng</option>
+            <option value="alpha">Bản Đồ Alpha (Trắng/Đen)</option>
+          </select>
+          <input id="customBackdropInput" type="file" accept="image/*" hidden />
+        </div>
+
+        <div class="toolbar-group">
+          <label class="toggle-chip">
+            <input id="chkShowGuides" type="checkbox" checked />
+            <span>Đường căn mờ</span>
+          </label>
+          <label class="toggle-chip">
+            <input id="chkShowThirds" type="checkbox" checked />
+            <span>Lưới 1/3</span>
+          </label>
+          <button id="btnResetTransform" class="btn btn-ghost btn-xs" type="button">Đặt lại vị trí</button>
+        </div>
+      </div>
+
+      <div id="resultBanner" class="result-banner hidden">
+        <span id="resultBannerText">Đang xem thành phẩm đã xuất</span>
+        <div class="result-banner-actions">
+          <a id="bannerDownloadLink" class="btn btn-primary btn-xs" href="#" download>Tải về</a>
+          <button id="btnExitResultPreview" class="btn btn-ghost btn-xs" type="button">Quay lại chỉnh sửa</button>
+        </div>
+      </div>
+
+      <div class="phone-stage-wrap">
+        <div id="phoneFrame" class="phone-frame" style="--aspect: 720 / 1280;">
+          <!-- Backdrop Layers -->
+          <div id="backdropLayer" class="backdrop-layer backdrop-idol">
+            <div class="mock-idol-scene" id="mockIdolScene">
+              <div class="mock-room-glow"></div>
+              <div class="mock-idol-figure">
+                <div class="mock-hair"></div>
+                <div class="mock-head">
+                  <div class="mock-eye left"></div>
+                  <div class="mock-eye right"></div>
+                  <div class="mock-smile"></div>
+                </div>
+                <div class="mock-neck"></div>
+                <div class="mock-shoulders"></div>
+              </div>
+              <div class="mock-tiktok-ui">
+                <div class="mock-top-pill">
+                  <span class="live-dot">LIVE</span>
+                  <span>Idol TikTok • 12.4K mắt xem</span>
+                </div>
+                <div class="mock-chat-lines">
+                  <div class="mock-chat"><span>Fan1:</span> Xinh quá idol ơi ❤️</div>
+                  <div class="mock-chat"><span>VIP99:</span> Gửi tặng Xuân Mã 🐎✨</div>
+                </div>
+              </div>
+            </div>
+            <img id="customBackdropImg" class="custom-backdrop-img hidden" alt="Ảnh nền idol" />
+          </div>
+
+          <!-- WebGL2 Live Effect Canvas -->
+          <canvas id="previewCanvas" class="preview-canvas"></canvas>
+
+          <!-- Exported WebM Verification Video Layer -->
+          <video id="exportedPreviewVideo" class="exported-preview-video hidden" loop playsinline controls></video>
+
+          <!-- Rule of thirds + draggable fade guide overlay -->
+          <div id="guidesOverlay" class="guides-overlay">
+            <div id="thirdsGrid" class="thirds-grid">
+              <div class="third-line h" style="top: 33.333%"><span>1/3</span></div>
+              <div class="third-line h" style="top: 66.666%"><span>2/3</span></div>
+            </div>
+            <div id="fadeCutGuide" class="fade-guide fade-guide-cut" data-handle="cut">
+              <span class="guide-pill" id="cutGuideLabel">Vùng ẩn: 43%</span>
+            </div>
+            <div id="fadeFeatherGuide" class="fade-guide fade-guide-feather" data-handle="feather">
+              <span class="guide-pill" id="featherGuideLabel">Chuyển mờ đến: 64%</span>
+            </div>
+            <div id="fadeBottomGuide" class="fade-guide fade-guide-bottom hidden" data-handle="bottom">
+              <span class="guide-pill" id="bottomGuideLabel">Cắt dưới: 15%</span>
+            </div>
+          </div>
+
+          <div id="emptyStageHint" class="empty-stage-hint">
+            <p>Tải video lên ở cột trái để bắt đầu chỉnh sửa</p>
+            <small>Kéo trực tiếp trên khung để di chuyển • Cuộn chuột để phóng to/thu nhỏ</small>
+          </div>
+        </div>
+      </div>
+
+      <!-- Playback & Timeline Bar -->
+      <div class="playback-bar">
+        <div class="playback-row">
+          <button id="btnPlayPause" class="btn btn-primary btn-sm" type="button" disabled>▶ Phát</button>
+          <span id="timeReadout" class="time-readout">00:00.0 / 00:00.0</span>
+          <div class="timeline-wrap" id="timelineWrap">
+            <div id="trimHighlight" class="trim-highlight"></div>
+            <input id="seekSlider" type="range" min="0" max="1" step="0.01" value="0" disabled />
+            <div id="trimHandleStart" class="trim-handle start" title="Điểm bắt đầu cắt"></div>
+            <div id="trimHandleEnd" class="trim-handle end" title="Điểm kết thúc cắt"></div>
+          </div>
+          <button id="btnPreviewMute" class="btn btn-ghost btn-sm" type="button" title="Bật/Tắt tiếng xem thử">🔊</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL -->
+    <aside class="panel panel-right">
+      <!-- Section 1: Aspect Ratio & Transform -->
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Tỉ Lệ Điện Thoại &amp; To Nhỏ</h2>
+        </div>
+        <div class="control-grid-2">
+          <div class="field">
+            <label for="aspectPreset">Khung hình</label>
+            <select id="aspectPreset">
+              <option value="720x1280" selected>9:16 Chuẩn Xuân Mã (720×1280)</option>
+              <option value="1080x1920">9:16 Full HD (1080×1920)</option>
+              <option value="540x960">9:16 Nhẹ (540×960)</option>
+              <option value="720x960">3:4 Dọc (720×960)</option>
+              <option value="720x720">1:1 Vuông (720×720)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="fpsSelect">FPS</label>
+            <select id="fpsSelect">
+              <option value="30" selected>30 fps (Chuẩn)</option>
+              <option value="24">24 fps</option>
+              <option value="60">60 fps (Mượt)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label">
+            <span>Phóng to / Thu nhỏ</span>
+            <strong id="valScale">100%</strong>
+          </div>
+          <input id="rngScale" type="range" min="10" max="300" step="1" value="100" />
+        </div>
+
+        <div class="control-grid-2">
+          <div class="slider-row">
+            <div class="slider-label"><span>Vị trí ngang (X)</span><strong id="valPosX">0%</strong></div>
+            <input id="rngPosX" type="range" min="-80" max="80" step="0.5" value="0" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-label"><span>Vị trí dọc (Y)</span><strong id="valPosY">20%</strong></div>
+            <input id="rngPosY" type="range" min="-80" max="80" step="0.5" value="20" />
+          </div>
+        </div>
+
+        <div class="chip-row">
+          <button class="chip-btn" data-align="bottom" type="button">Chuẩn Đáy</button>
+          <button class="chip-btn" data-align="fill" type="button">Phủ Kín</button>
+          <button class="chip-btn" data-align="fit" type="button">Vừa Khung</button>
+          <button class="chip-btn" data-align="center" type="button">Giữa</button>
+          <button class="chip-btn" data-align="top" type="button">Đỉnh</button>
+        </div>
+
+        <div class="chip-row" style="margin-top: 6px;">
+          <button id="btnFlipH" class="chip-btn" type="button">Lật ngang</button>
+          <button id="btnFlipV" class="chip-btn" type="button">Lật dọc</button>
+          <button id="btnRotate90" class="chip-btn" type="button">Xoay 90°</button>
+        </div>
+      </section>
+
+      <!-- Section 2: Background Removal -->
+      <section class="card">
+        <div class="card-header">
+          <h2>2. Xóa Phông Nền</h2>
+        </div>
+        <div class="segmented" id="keyModeGroup">
+          <button class="seg-btn active" data-key="none" type="button">Tắt</button>
+          <button class="seg-btn" data-key="green" type="button">Xanh lá</button>
+          <button class="seg-btn" data-key="blue" type="button">Xanh dương</button>
+          <button class="seg-btn" data-key="black" type="button">Nền đen</button>
+          <button class="seg-btn" data-key="white" type="button">Nền trắng</button>
+          <button class="seg-btn" data-key="custom" type="button">Chọn màu</button>
+        </div>
+
+        <div id="keyControlsBox" class="sub-box hidden">
+          <div id="customColorRow" class="color-picker-row hidden">
+            <label for="inpKeyColor">Màu cần xóa:</label>
+            <input id="inpKeyColor" type="color" value="#00ff00" />
+            <button id="btnEyedropper" class="btn btn-ghost btn-xs" type="button">
+              🎯 Chấm trên video
+            </button>
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-label"><span>Độ nhạy / Ngưỡng xóa</span><strong id="valKeySim">0.18</strong></div>
+            <input id="rngKeySim" type="range" min="0.01" max="0.65" step="0.01" value="0.18" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-label"><span>Độ mềm viền</span><strong id="valKeyBlend">0.08</strong></div>
+            <input id="rngKeyBlend" type="range" min="0" max="0.40" step="0.01" value="0.08" />
+          </div>
+          <div id="despillRow" class="slider-row">
+            <div class="slider-label"><span>Khử ám màu viền (Despill)</span><strong id="valKeyDespill">50%</strong></div>
+            <input id="rngKeyDespill" type="range" min="0" max="100" step="1" value="50" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Section 3: Fade 1/3 & Opacity & Blur -->
+      <section class="card">
+        <div class="card-header">
+          <h2>3. Làm Mờ 1/3 &amp; Độ Mờ</h2>
+        </div>
+        <div class="segmented" id="fadeModeGroup">
+          <button class="seg-btn active" data-fade="top" type="button">Mờ trên</button>
+          <button class="seg-btn" data-fade="bottom" type="button">Mờ dưới</button>
+          <button class="seg-btn" data-fade="top-bottom" type="button">Trên &amp; dưới</button>
+          <button class="seg-btn" data-fade="vignette" type="button">4 viền</button>
+          <button class="seg-btn" data-fade="none" type="button">Tắt</button>
+        </div>
+
+        <div id="fadeRatioRow" class="chip-row" style="margin-top: 8px;">
+          <button class="chip-btn" data-faderatio="33,20" type="button">1/3 (33%)</button>
+          <button class="chip-btn" data-faderatio="43,21" type="button">Xuân Mã (43%)</button>
+          <button class="chip-btn" data-faderatio="50,20" type="button">1/2 (50%)</button>
+          <button class="chip-btn" data-faderatio="66,18" type="button">2/3 (66%)</button>
+        </div>
+
+        <div id="fadeSlidersBox" class="sub-box">
+          <div class="slider-row">
+            <div class="slider-label">
+              <span id="lblFadeStart">Vị trí cắt mờ</span>
+              <strong id="valFadeStart">43%</strong>
+            </div>
+            <input id="rngFadeStart" type="range" min="0" max="90" step="1" value="43" />
+          </div>
+
+          <div id="fadeBottomRow" class="slider-row hidden">
+            <div class="slider-label"><span>Vị trí cắt dưới</span><strong id="valFadeBottom">15%</strong></div>
+            <input id="rngFadeBottom" type="range" min="0" max="60" step="1" value="15" />
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-label"><span>Độ mượt chuyển mờ</span><strong id="valFadeFeather">21%</strong></div>
+            <input id="rngFadeFeather" type="range" min="0" max="60" step="1" value="21" />
+          </div>
+        </div>
+
+        <div class="slider-row" style="margin-top: 8px;">
+          <div class="slider-label"><span>Độ rõ / Độ mờ tổng (Opacity)</span><strong id="valOpacity">100%</strong></div>
+          <input id="rngOpacity" type="range" min="5" max="100" step="1" value="100" />
+        </div>
+
+        <div class="slider-row">
+          <div class="slider-label"><span>Làm nhòe (Blur)</span><strong id="valBlur">0 px</strong></div>
+          <input id="rngBlur" type="range" min="0" max="20" step="0.5" value="0" />
+        </div>
+      </section>
+
+      <!-- Section 4: Trim, Audio & Export -->
+      <section class="card">
+        <div class="card-header">
+          <h2>4. Cắt Đoạn, Âm Thanh &amp; Xuất Video</h2>
+        </div>
+
+        <div class="control-grid-2">
+          <div class="field">
+            <label for="inpTrimStart">Bắt đầu (giây)</label>
+            <input id="inpTrimStart" type="number" min="0" step="0.1" value="0" />
+          </div>
+          <div class="field">
+            <label for="inpTrimEnd">Kết thúc (giây)</label>
+            <input id="inpTrimEnd" type="number" min="0" step="0.1" value="0" />
+          </div>
+        </div>
+
+        <div class="control-grid-2" style="margin-top: 6px;">
+          <div class="slider-row">
+            <div class="slider-label"><span>Hiện dần (Fade In)</span><strong id="valFadeIn">0.0s</strong></div>
+            <input id="rngFadeIn" type="range" min="0" max="2" step="0.1" value="0" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-label"><span>Mờ dần (Fade Out)</span><strong id="valFadeOut">0.0s</strong></div>
+            <input id="rngFadeOut" type="range" min="0" max="2" step="0.1" value="0" />
+          </div>
+        </div>
+
+        <div class="audio-row">
+          <label class="toggle-chip">
+            <input id="chkKeepAudio" type="checkbox" checked />
+            <span>Giữ âm thanh</span>
+          </label>
+          <div class="slider-row" style="flex: 1;">
+            <div class="slider-label"><span>Âm lượng</span><strong id="valVolume">100%</strong></div>
+            <input id="rngVolume" type="range" min="0" max="200" step="5" value="100" />
+          </div>
+        </div>
+
+        <div class="control-grid-2" style="margin-top: 8px;">
+          <div class="field">
+            <label for="exportFormat">Định dạng xuất</label>
+            <select id="exportFormat">
+              <option value="webm-vp9" selected>WebM VP9 Alpha (Chuẩn Xuân Mã)</option>
+              <option value="webm-vp8">WebM VP8 Alpha (Siêu nhanh)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="exportQuality">Chất lượng</label>
+            <select id="exportQuality">
+              <option value="high">Cao (Nét nhất)</option>
+              <option value="balanced" selected>Cân bằng (Khuyên dùng)</option>
+              <option value="fast">Nhẹ / Nhanh</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field" style="margin-top: 8px;">
+          <label for="inpOutputName">Tên tệp xuất ra (.webm)</label>
+          <input id="inpOutputName" type="text" placeholder="hieu-ung-idol" value="hieu-ung-idol" />
+        </div>
+
+        <button id="btnExport" class="btn btn-export" type="button" disabled>
+          ✨ Xuất Video WebM Trong Suốt
+        </button>
+
+        <div id="exportProgressBox" class="export-progress hidden">
+          <div class="export-progress-top">
+            <span id="exportStatusText">Đang xử lý FFmpeg...</span>
+            <strong id="exportPercentText">0%</strong>
+          </div>
+          <div class="progress-bar">
+            <div id="exportProgressFill" style="width: 0%"></div>
+          </div>
+          <div class="export-progress-meta">
+            <span id="exportMetaText">FPS: — • Tốc độ: —</span>
+            <button id="btnCancelExport" class="btn btn-danger btn-xs" type="button">Hủy</button>
+          </div>
+        </div>
+
+        <div id="exportDoneBox" class="export-done hidden">
+          <div class="export-done-title">✅ Xuất thành công!</div>
+          <div id="exportDoneMeta" class="export-done-meta"></div>
+          <div class="export-done-actions">
+            <button id="btnPreviewExported" class="btn btn-primary btn-sm" type="button">Xem thử trên nền Idol</button>
+            <a id="btnDownloadExported" class="btn btn-ghost btn-sm" href="#" download>Tải về</a>
+            <button id="btnOpenExportedFolder" class="btn btn-ghost btn-sm" type="button">Mở thư mục</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- JAR STUDIO VIEW -->
+  <main id="jarStudioView" class="studio-layout hidden">
+    <!-- LEFT PANEL -->
+    <aside class="panel panel-left">
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Ảnh Hũ Quà AI</h2>
+        </div>
+        <div id="jarDropZone" class="drop-zone" tabindex="0" role="button" aria-label="Chọn hoặc kéo thả ảnh hũ quà">
+          <input id="jarFileInput" type="file" accept="image/*,.png,.jpg,.jpeg,.webp" hidden />
+          <div class="drop-icon">🏺</div>
+          <div class="drop-title">Chọn, kéo thả hoặc Ctrl+V dán ảnh</div>
+          <div class="drop-sub">Hỗ trợ PNG, JPG, WebP (ảnh tạo AI nền trắng/đen/caro)</div>
+        </div>
+
+        <div id="jarInfoBox" class="video-info hidden">
+          <div class="video-filename" id="jarFileName">—</div>
+          <div class="badge-grid" id="jarBadges"></div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>2. Tự Động 1 Chạm (Hũ Quà AI)</h2>
+        </div>
+        <div class="preset-list">
+          <button id="btnJarAutoAll" class="preset-btn active" type="button" disabled>
+            <span class="preset-name">✨ Tách Nền Ngoài + Làm Trong Lòng Hũ</span>
+            <span class="preset-desc">Tự xóa nền bao quanh &amp; làm trong vùng trắng bên trong</span>
+          </button>
+          <button id="btnJarAutoOuter" class="preset-btn" type="button" disabled>
+            <span class="preset-name">🖼️ Chỉ Xóa Nền Ngoài (Giữ Nguyên Hũ)</span>
+            <span class="preset-desc">Chỉ tách viền ngoài, giữ nguyên phần ruột hũ</span>
+          </button>
+          <button id="btnJarAutoInterior" class="preset-btn" type="button" disabled>
+            <span class="preset-name">🫧 Chỉ Làm Trong Lòng Hũ Bị Trắng</span>
+            <span class="preset-desc">Xóa/làm mờ kính phần trắng đặc bên trong hũ</span>
+          </button>
+          <button id="btnJarAutoChecker" class="preset-btn" type="button" disabled>
+            <span class="preset-name">🏁 Xóa Nền Caro Giả (AI)</span>
+            <span class="preset-desc">Xử lý nền ô vuông trắng-xám giả trong suốt</span>
+          </button>
+          <button id="btnJarRemoveWhite" class="preset-btn" type="button" disabled>
+            <span class="preset-name">⬜ Xóa Toàn Bộ Màu Trắng</span>
+            <span class="preset-desc">Xóa sạch mọi vùng trắng ngoài &amp; trong hũ</span>
+          </button>
+          <button id="btnJarRemoveBlack" class="preset-btn" type="button" disabled>
+            <span class="preset-name">⬛ Xóa Toàn Bộ Nền Đen</span>
+            <span class="preset-desc">Dùng cho hũ quà AI tạo trên nền đen</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="card card-grow">
+        <div class="card-header">
+          <h2>Ảnh Hũ Quà Đã Xuất</h2>
+          <button id="btnRefreshJarOutputs" class="btn btn-ghost btn-xs" type="button">Làm mới</button>
+        </div>
+        <div id="jarRecentList" class="recent-list">
+          <div class="empty-hint">Chưa có ảnh PNG nào được xuất.</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- CENTER STAGE -->
+    <section class="stage-column">
+      <div class="stage-toolbar">
+        <div class="toolbar-group">
+          <label for="jarBackdropSelect">Nền kiểm tra:</label>
+          <select id="jarBackdropSelect" class="select-sm">
+            <option value="gifts" selected>🎁 Hũ Quà Có Quà Rơi (Test Thật)</option>
+            <option value="checker">🏁 Nền Trong Suốt (Bàn cờ)</option>
+            <option value="black">⬛ Nền Đen (Soi viền trắng)</option>
+            <option value="white">⬜ Nền Trắng</option>
+            <option value="alpha">🎭 Bản Đồ Alpha (Trắng/Đen)</option>
+          </select>
+        </div>
+
+        <div class="toolbar-group">
+          <button id="btnJarZoomOut" class="btn btn-ghost btn-xs" type="button">−</button>
+          <span id="jarZoomLabel" class="time-readout" style="min-width: 48px; text-align: center;">100%</span>
+          <button id="btnJarZoomIn" class="btn btn-ghost btn-xs" type="button">+</button>
+          <button id="btnJarZoomFit" class="btn btn-ghost btn-xs" type="button">Vừa khung</button>
+          <button id="btnJarUndo" class="btn btn-ghost btn-xs" type="button" disabled title="Ctrl+Z">↩ Hoàn tác</button>
+          <button id="btnJarRedo" class="btn btn-ghost btn-xs" type="button" disabled title="Ctrl+Y">↪ Làm lại</button>
+          <button id="btnJarCompareOrig" class="btn btn-ghost btn-xs" type="button" disabled>👁 Giữ xem gốc</button>
+          <button id="btnJarResetOrig" class="btn btn-ghost btn-xs" type="button" disabled>Khôi phục gốc</button>
+        </div>
+      </div>
+
+      <div id="jarStageViewport" class="jar-stage-viewport">
+        <div id="jarBackdropLayer" class="jar-backdrop-layer backdrop-checker">
+          <div id="jarMockGifts" class="mock-gifts-layer">
+            <div class="gift-item g1">🌹</div>
+            <div class="gift-item g2">💎</div>
+            <div class="gift-item g3">👑</div>
+            <div class="gift-item g4">🎁</div>
+            <div class="gift-item g5">❤️</div>
+            <div class="gift-item g6">✨</div>
+            <div class="gift-item g7">🌸</div>
+            <div class="gift-item g8">💎</div>
+          </div>
+        </div>
+
+        <div id="jarCanvasWrap" class="jar-canvas-wrap hidden">
+          <canvas id="jarCanvas" class="jar-canvas"></canvas>
+        </div>
+
+        <div id="jarBrushCursor" class="jar-brush-cursor hidden"></div>
+
+        <div id="jarEmptyHint" class="empty-stage-hint">
+          <p>Tải hoặc dán (Ctrl+V) ảnh hũ quà vào để tách nền &amp; làm trong lòng hũ</p>
+          <small>Tự động xóa nền ngoài + làm trong suốt phần trắng bên trong hũ để nhìn thấy quà rơi</small>
+        </div>
+      </div>
+
+      <div class="playback-bar">
+        <div class="playback-row" style="justify-content: space-between; font-size: 12px; color: var(--muted);">
+          <span id="jarHintBar">Click vùng cần xóa bằng Đũa thần • Ctrl+V dán ảnh AI • Cuộn chuột để Zoom • Giữ Space kéo ảnh</span>
+          <span id="jarCursorReadout">—</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL -->
+    <aside class="panel panel-right">
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Công Cụ Chỉnh Tay</h2>
+        </div>
+        <div class="segmented" style="grid-template-columns: repeat(2, 1fr); gap: 6px;" id="jarToolGroup">
+          <button class="seg-btn active" data-jartool="wand" type="button">🪄 Đũa Thần (Click xóa)</button>
+          <button class="seg-btn" data-jartool="erase" type="button">🧽 Cọ Tẩy Mềm</button>
+          <button class="seg-btn" data-jartool="restore" type="button">🖌️ Cọ Khôi Phục</button>
+          <button class="seg-btn" data-jartool="pan" type="button">✋ Kéo Di Chuyển</button>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>2. Đũa Thần &amp; Độ Trong Kính</h2>
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Độ nhạy màu (Tolerance)</span><strong id="valJarTol">32</strong></div>
+          <input id="rngJarTol" type="range" min="1" max="120" step="1" value="32" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Độ mềm biên (Feather)</span><strong id="valJarFeather">14</strong></div>
+          <input id="rngJarFeather" type="range" min="0" max="45" step="1" value="14" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Độ mờ kính giữ lại (0% = trong hẳn)</span><strong id="valJarGlassAlpha">0%</strong></div>
+          <input id="rngJarGlassAlpha" type="range" min="0" max="50" step="1" value="0" />
+        </div>
+        <div class="chip-row">
+          <button class="chip-btn active" data-glassalpha="0" type="button">0% Trong hẳn</button>
+          <button class="chip-btn" data-glassalpha="15" type="button">15% Kính mỏng</button>
+          <button class="chip-btn" data-glassalpha="28" type="button">28% Kính mờ</button>
+        </div>
+
+        <div class="sub-box" style="display: flex; flex-direction: column; gap: 6px;">
+          <label class="toggle-chip">
+            <input id="chkJarContiguous" type="checkbox" checked />
+            <span>Chỉ xóa vùng liền kề (Contiguous)</span>
+          </label>
+          <label class="toggle-chip">
+            <input id="chkJarChecker" type="checkbox" checked />
+            <span>Tự gộp nền caro trắng-xám AI</span>
+          </label>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>3. Cọ Tẩy / Khôi Phục</h2>
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Kích thước cọ</span><strong id="valJarBrushSize">28 px</strong></div>
+          <input id="rngJarBrushSize" type="range" min="4" max="140" step="1" value="28" />
+        </div>
+        <div class="slider-row">
+          <div class="slider-label"><span>Độ mềm viền cọ</span><strong id="valJarBrushSoft">35%</strong></div>
+          <input id="rngJarBrushSoft" type="range" min="0" max="100" step="1" value="35" />
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>4. Xử Lý Viền &amp; Xuất PNG</h2>
+        </div>
+        <div class="chip-row" style="margin-top: 0;">
+          <button id="btnJarDefringe1" class="chip-btn" type="button" disabled>Khử viền 1px</button>
+          <button id="btnJarDefringe2" class="chip-btn" type="button" disabled>Khử viền 2px</button>
+          <button id="btnJarDecontam" class="chip-btn" type="button" disabled>Khử ám màu viền</button>
+        </div>
+
+        <div class="sub-box">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;">
+            <label class="toggle-chip">
+              <input id="chkJarAutoCrop" type="checkbox" checked />
+              <span>Tự cắt sát viền hũ</span>
+            </label>
+            <div style="display: flex; align-items: center; gap: 6px; width: 115px;">
+              <span style="font-size: 11px; color: var(--muted);">Lề(px):</span>
+              <input id="inpJarCropPad" type="number" min="0" max="60" value="12" />
+            </div>
+          </div>
+
+          <div class="field" style="margin-top: 8px;">
+            <label for="selJarMaxSize">Kích thước xuất</label>
+            <select id="selJarMaxSize">
+              <option value="0" selected>Giữ nguyên kích thước gốc</option>
+              <option value="1024">Tối đa 1024 px</option>
+              <option value="768">Tối đa 768 px</option>
+              <option value="512">Tối đa 512 px</option>
+            </select>
+          </div>
+
+          <div class="field" style="margin-top: 8px;">
+            <label for="inpJarOutputName">Tên tệp PNG (.png)</label>
+            <input id="inpJarOutputName" type="text" placeholder="hu-qua-trong-suot" value="hu-qua-trong-suot" />
+          </div>
+        </div>
+
+        <button id="btnJarExport" class="btn btn-export" type="button" disabled>
+          💾 Lưu &amp; Tải Ảnh PNG Trong Suốt
+        </button>
+
+        <div id="jarExportDoneBox" class="export-done hidden">
+          <div class="export-done-title">✅ Đã lưu PNG trong suốt!</div>
+          <div id="jarExportDoneMeta" class="export-done-meta"></div>
+          <div class="export-done-actions">
+            <a id="btnJarDownload" class="btn btn-primary btn-sm" href="#" download>Tải lại</a>
+            <button id="btnJarOpenFolder" class="btn btn-ghost btn-sm" type="button">Mở thư mục</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- TIKTOK DOWNLOAD & TRIM STUDIO VIEW -->
+  <main id="tiktokStudioView" class="studio-layout hidden">
+    <!-- LEFT PANEL -->
+    <aside class="panel panel-left">
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Dán Link TikTok (Không Logo / UserID)</h2>
+        </div>
+
+        <div class="field">
+          <div class="tk-link-row">
+            <input id="tkUrlInput" type="text" placeholder="Dán link TikTok hoặc đoạn chia sẻ..." />
+            <button id="btnTkPaste" class="btn btn-ghost btn-sm" type="button" title="Dán từ bộ nhớ tạm">📋 Dán</button>
+          </div>
+        </div>
+
+        <button id="btnTkFetch" class="btn btn-primary" style="width: 100%; margin-top: 8px;" type="button">
+          🔍 Lấy Video Không Logo
+        </button>
+
+        <div id="tkDropZone" class="drop-zone" style="margin-top: 10px; padding: 11px 10px;" tabindex="0" role="button">
+          <input id="tkFileInput" type="file" accept="video/*,audio/*,.mp4,.mov,.webm,.mkv,.mp3,.m4a,.wav" hidden />
+          <div class="drop-title" style="font-size: 12px;">Hoặc kéo thả MP4 / MP3 từ máy vào để cắt</div>
+        </div>
+
+        <div id="tkFetchBusy" class="progress-mini hidden">
+          <div class="progress-mini-bar"><div style="width: 100%; animation: pulseBar 1.2s infinite ease-in-out;"></div></div>
+          <span id="tkFetchBusyText">Đang tải video từ TikTok...</span>
+        </div>
+
+        <div id="tkInfoBox" class="video-info hidden">
+          <div class="tk-meta-card">
+            <img id="tkCoverThumb" class="tk-cover-thumb hidden" alt="Cover" />
+            <div class="tk-meta-text">
+              <div id="tkTitleText" class="video-filename">—</div>
+              <div id="tkAuthorText" class="tk-author">—</div>
+            </div>
+          </div>
+          <div class="badge-grid" id="tkBadges" style="margin-top: 6px;"></div>
+          <button id="btnTkSendToEffect" class="btn btn-ghost btn-sm hidden" style="width: 100%; margin-top: 8px;" type="button">
+            ✨ Đưa sang tab Hiệu Ứng 9:16
+          </button>
+        </div>
+      </section>
+
+      <section class="card card-grow">
+        <div class="card-header">
+          <h2>2. File MP3 / MP4 Đã Xuất</h2>
+          <button id="btnRefreshTkOutputs" class="btn btn-ghost btn-xs" type="button">Làm mới</button>
+        </div>
+        <div id="tkRecentList" class="recent-list">
+          <div class="empty-hint">Chưa có tệp MP3 hoặc MP4 nào được xuất.</div>
+        </div>
+      </section>
+    </aside>
+
+    <!-- CENTER STAGE -->
+    <section class="stage-column">
+      <div class="stage-toolbar">
+        <div class="toolbar-group">
+          <span style="font-weight: 600; color: #f8fafc;">Trình Xem Trước &amp; Cắt Đoạn</span>
+          <span id="tkCutSummaryBadge" class="info-badge">Đoạn cắt: —</span>
+        </div>
+        <div class="toolbar-group">
+          <button id="btnTkMarkStart" class="btn btn-ghost btn-xs" type="button" disabled>Đặt đầu [ tại đây</button>
+          <button id="btnTkMarkEnd" class="btn btn-ghost btn-xs" type="button" disabled>Đặt cuối ] tại đây</button>
+          <button id="btnTkResetTrim" class="btn btn-ghost btn-xs" type="button" disabled>Chọn toàn bộ</button>
+        </div>
+      </div>
+
+      <div class="tk-stage-viewport">
+        <video id="tkPreviewVideo" class="tk-preview-video hidden" playsinline></video>
+
+        <div id="tkAudioCoverCard" class="tk-audio-card hidden">
+          <div class="tk-disc">🎵</div>
+          <div id="tkAudioTitle" class="tk-audio-title">—</div>
+          <div id="tkAudioSub" class="tk-audio-sub">Chế độ âm thanh MP3</div>
+        </div>
+
+        <div id="tkEmptyHint" class="empty-stage-hint">
+          <p>Dán link TikTok hoặc tải MP4 / MP3 từ máy vào cột trái</p>
+          <small>Tự động gỡ logo / UserID TikTok • Cắt đoạn chính xác • Xuất MP3 hoặc MP4</small>
+        </div>
+      </div>
+
+      <div class="playback-bar">
+        <div class="playback-row">
+          <button id="btnTkPlayPause" class="btn btn-primary btn-sm" type="button" disabled>▶ Phát đoạn cắt</button>
+          <span id="tkTimeReadout" class="time-readout">00:00.0 / 00:00.0</span>
+          <div class="timeline-wrap" id="tkTimelineWrap">
+            <div id="tkTrimHighlight" class="trim-highlight"></div>
+            <input id="tkSeekSlider" type="range" min="0" max="1" step="0.01" value="0" disabled />
+            <div id="tkTrimHandleStart" class="trim-handle start" title="Kéo điểm bắt đầu"></div>
+            <div id="tkTrimHandleEnd" class="trim-handle end" title="Kéo điểm kết thúc"></div>
+          </div>
+          <button id="btnTkMute" class="btn btn-ghost btn-sm" type="button" title="Bật/Tắt tiếng nghe thử">🔊</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANEL -->
+    <aside class="panel panel-right">
+      <section class="card">
+        <div class="card-header">
+          <h2>1. Định Dạng Xuất</h2>
+        </div>
+        <div class="segmented" style="grid-template-columns: repeat(2, 1fr); gap: 6px;" id="tkFormatGroup">
+          <button class="seg-btn active" data-tkfmt="mp3" type="button">🎵 Xuất Nhạc MP3</button>
+          <button class="seg-btn" data-tkfmt="mp4" type="button">🎬 Xuất Video MP4</button>
+        </div>
+
+        <div id="tkMp3Opts" class="sub-box">
+          <div class="field">
+            <label for="selTkBitrate">Chất lượng âm thanh MP3</label>
+            <select id="selTkBitrate">
+              <option value="320k">320 kbps (Siêu nét)</option>
+              <option value="192k" selected>192 kbps (Chuẩn khuyên dùng)</option>
+              <option value="128k">128 kbps (Nhẹ)</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="tkMp4Opts" class="sub-box hidden">
+          <div id="editPanel">
+            <strong>Màu sắc</strong>
+            <div id="looks"></div>
+            <div id="editSliders"></div>
+            <div class="editActions">
+              <button class="seg-btn" id="mirror">↔ Lật ngang</button>
+              <button class="seg-btn" id="compare">Xem bản gốc</button>
+            </div>
+            <div class="editActions">
+              <button class="seg-btn" id="undoEdit">↶ Hoàn tác</button>
+              <button class="seg-btn" id="redoEdit">↷ Làm lại</button>
+              <button class="seg-btn" id="resetEdit">Đặt lại</button>
+            </div>
+            <small id="editSummary"></small>
+          </div>
+          <div class="field">
+            <label for="selTkMp4Mode">Chế độ cắt video MP4</label>
+            <select id="selTkMp4Mode">
+              <option value="accurate" selected>Cắt chính xác từng khung hình (H.264 + AAC)</option>
+              <option value="fast">Cắt siêu nhanh giữ nguyên gốc (không đổi âm lượng/fade)</option>
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>2. Cắt Thời Lượng &amp; Âm Thanh</h2>
+        </div>
+        <div class="control-grid-2">
+          <div class="field">
+            <label for="inpTkTrimStart">Bắt đầu (giây)</label>
+            <input id="inpTkTrimStart" type="number" min="0" step="0.1" value="0" />
+          </div>
+          <div class="field">
+            <label for="inpTkTrimEnd">Kết thúc (giây)</label>
+            <input id="inpTkTrimEnd" type="number" min="0" step="0.1" value="0" />
+          </div>
+        </div>
+
+        <div class="control-grid-2" style="margin-top: 6px;">
+          <div class="slider-row">
+            <div class="slider-label"><span>Vào mượt (Fade In)</span><strong id="valTkFadeIn">0.0s</strong></div>
+            <input id="rngTkFadeIn" type="range" min="0" max="5" step="0.1" value="0" />
+          </div>
+          <div class="slider-row">
+            <div class="slider-label"><span>Tắt mượt (Fade Out)</span><strong id="valTkFadeOut">0.0s</strong></div>
+            <input id="rngTkFadeOut" type="range" min="0" max="5" step="0.1" value="0" />
+          </div>
+        </div>
+
+        <div class="audio-row" style="margin-top: 10px;">
+          <label id="tkMuteRow" class="toggle-chip hidden">
+            <input id="chkTkMuteAudio" type="checkbox" />
+            <span>Tắt tiếng</span>
+          </label>
+          <div class="slider-row" style="flex: 1; margin-top: 0;">
+            <div class="slider-label"><span>Âm lượng</span><strong id="valTkVolume">100%</strong></div>
+            <input id="rngTkVolume" type="range" min="0" max="200" step="5" value="100" />
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>3. Lưu &amp; Xuất File</h2>
+        </div>
+        <div class="field">
+          <label id="lblTkOutputName" for="inpTkOutputName">Tên tệp xuất ra (.mp3)</label>
+          <input id="inpTkOutputName" type="text" placeholder="nhac-tiktok" value="nhac-tiktok" />
+        </div>
+
+        <button id="btnTkExport" class="btn btn-export" type="button" disabled>
+          ⚡ Xuất MP3
+        </button>
+
+        <div id="tkProgressBox" class="export-progress hidden">
+          <div class="export-progress-top">
+            <span>Đang xử lý FFmpeg...</span>
+            <strong id="tkPercentText">0%</strong>
+          </div>
+          <div class="progress-bar">
+            <div id="tkProgressFill" style="width: 0%"></div>
+          </div>
+          <div class="export-progress-meta">
+            <span id="tkMetaText">Tốc độ: —</span>
+            <button id="btnTkCancel" class="btn btn-danger btn-xs" type="button">Hủy</button>
+          </div>
+        </div>
+
+        <div id="tkDoneBox" class="export-done hidden">
+          <div class="export-done-title">✅ Xuất tệp thành công!</div>
+          <div id="tkDoneMeta" class="export-done-meta"></div>
+          <div class="export-done-actions">
+            <button id="btnTkPreviewOut" class="btn btn-primary btn-sm" type="button">Nghe / Xem thử</button>
+            <a id="btnTkDownload" class="btn btn-ghost btn-sm" href="#" download>Tải về</a>
+            <button id="btnTkOpenFolder" class="btn btn-ghost btn-sm" type="button">Mở thư mục</button>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <section id="timelineStudioView" class="hidden"></section>
+  <script type="module" src="/timeline.js"></script>
+  <video id="sourceVideo" playsinline crossorigin="anonymous" hidden></video>
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/jar-studio.js"></script>
+  <script type="module" src="/tiktok-studio.js"></script>
+</body>
+</html>
