@@ -92,3 +92,13 @@
 @media(max-width:720px){.speechCols{grid-template-columns:1fr}}
 
 .brand .author-credit {display:inline-block;margin-left:6px;font-size:11px;font-weight:500;color:#71f2db;white-space:nowrap}
+#speechBox {width:min(940px,95vw)}
+#speechBox .subSettings {display:grid;grid-template-columns:1fr 1fr 1fr auto;align-items:center;gap:12px}
+#speechBox .subImport {padding:12px 15px;border:1px dashed #448980;border-radius:10px;background:#102a30}
+#speechBox #fileControls:not([hidden]),#speechBox .subActions {display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}
+#speechBox #subAnchor {width:auto;max-width:100%}
+#speechBox #subInfo {overflow-wrap:anywhere;color:#bbd8df;margin:6px 0}
+#speechBox #insertSrt {background:#46dfce;color:#052e2b;font-weight:700}
+#speechBox .speechHead:last-child {position:sticky;bottom:0;background:#111b29;padding:7px 0}
+#speechBox [hidden] {display:none!important}
+@media(max-width:720px){#speechBox .subSettings{grid-template-columns:1fr 1fr}}

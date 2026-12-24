@@ -21,3 +21,4 @@ __pycache__/
 .env*
 startup-error.txt
 /ai/cache/
+/ai/translation/

@@ -18,8 +18,9 @@ if(!(Test-Path env/Scripts/python.exe)){
   .\cache\uv.exe venv --python 3.11 env
   if($LASTEXITCODE){throw 'Python installation failed'}
 }
-.\cache\uv.exe pip install --python env/Scripts/python.exe vieneu==3.9.1 faster-whisper==1.2.1
+.\cache\uv.exe pip install --python env/Scripts/python.exe vieneu==3.9.1 faster-whisper==1.2.1 sentencepiece==0.2.1
 if($LASTEXITCODE){throw 'AI dependencies failed'}
 .\env\Scripts\python.exe -u setup.py
 if($LASTEXITCODE){throw 'AI model download failed'}
 Write-Host 'Da cai xong. Mo lai Edit Video.'
+

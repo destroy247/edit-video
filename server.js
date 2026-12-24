@@ -335,7 +335,7 @@ export function createServer(options = {}) {
           sendJson(res,403,{error:'Yêu cầu ngoài ứng dụng.'});return;
         }
         try{
-          const result=await speech(await readJsonBody(req,64000),res);
+          const result=await speech(await readJsonBody(req,4194304),res);
           if(!res.destroyed)sendJson(res,200,result);
         }catch(error){if(!res.destroyed)sendJson(res,400,{error:error.message})}
         return;

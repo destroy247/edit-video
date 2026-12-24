@@ -1,4 +1,4 @@
-import {cueClips,toSrt} from './subtitles.js';
+﻿import {cueClips,toSrt,parseSrt,decodeSrt} from './subtitles.js';
 import {colorPanel,colorFilter} from './timeline-color.js';
 import {TimelineHistory} from './timeline-history.js';
 const root = document.querySelector('#timelineStudioView');
@@ -23,7 +23,7 @@ root.innerHTML = `
 <button id="layer">▣ Lớp phủ / GIF</button>
 <button id="music">♫ Nhạc nền</button>
 <input hidden multiple type="file" id="pick">
-<button id="speechOpen">🎙 Giọng đọc & phụ đề</button>
+<button id="speechOpen">🎙 Giọng đọc & SRT</button>
 <button id="caption">T　Thêm chữ</button>
 <h3>Sticker</h3><div id="stickers"></div>
 <h3>Làm nét khi xuất</h3><input id="sharp" type="range" min="0" max="100" value="0"><output id="amount">0%</output>
@@ -43,6 +43,26 @@ root.innerHTML = `
 <div id="scroll"><div id="tracks"></div></div>
 <dialog id="speechBox" aria-labelledby="speechTitle">
   <div class="speechHead"><strong id="speechTitle">Giọng đọc & phụ đề</strong><button id="speechClose">Đóng</button></div>
+    <section class="subSettings">
+    <label>Nguồn phụ đề<select id="subSource"><option value="file">Tệp SRT</option><option value="timeline">Phụ đề trên timeline</option></select></label>
+    <label>Ngôn ngữ gốc<select id="subFrom"></select></label>
+    <label>Dịch phụ đề sang<select id="subTo"><option value="">Giữ nguyên</option></select></label>
+    <label><input id="bilingual" type="checkbox" disabled> Song ngữ</label>
+  </section>
+  <section class="subImport">
+    <div id="fileControls">
+      <input type="file" id="subFile" accept=".srt,application/x-subrip" hidden>
+      <button id="chooseSrt">＋ Chọn tệp .SRT</button>
+      <select id="subAnchor" aria-label="Mốc đặt SRT"><option value="start">Tính từ đầu dự án</option><option value="cursor">Tính từ con trỏ</option></select>
+    </div>
+    <div id="subInfo">Chọn hoặc thả tệp SRT vào đây. Có thể nhập phụ đề mà không cần cài AI.</div>
+    <div class="subActions">
+      <label><input type="checkbox" id="makeVoice"> Tạo giọng Việt theo thời gian SRT</label>
+      <button class="hot" id="insertSrt">Chèn phụ đề</button>
+    </div>
+    <small>Giọng đọc dùng lựa chọn VieNeu bên dưới. Câu dài được tăng tốc để vừa mốc. Khi hai mục chồng nhau, lời đọc kết thúc trước câu tiếp theo.</small>
+  </section>
+
   <div class="speechCols">
     <section><h3>VieNeu-TTS v3 Turbo</h3>
       <label>Giọng đọc <select id="voice"></select></label>
@@ -236,7 +256,8 @@ function fileDrag(e){
 window.addEventListener('dragover',e=>{
   if(!fileDrag(e))return;
   e.preventDefault();
-  if(importing||$('busy').open||$('speechBox').open){e.dataTransfer.dropEffect='none';return}
+  if($('speechBox').open){e.dataTransfer.dropEffect=$('stopSpeech').hidden?'copy':'none';return}
+  if(importing||$('busy').open){e.dataTransfer.dropEffect='none';return}
   e.dataTransfer.dropEffect='copy';
   const {row,lane,at}=dropPoint(e);
   root.classList.add('dropping');
@@ -253,7 +274,13 @@ window.addEventListener('drop',safe(async e=>{
   e.preventDefault();
   const {lane,at}=dropPoint(e);
   clearDrop();
-  await importFiles([...e.dataTransfer.files],lane,at);
+  const files=[...e.dataTransfer.files];
+  if(files.length===1&&/\.srt$/i.test(files[0].name)){
+    if(!$('speechBox').open)await $('speechOpen').onclick();
+    if($('stopSpeech').hidden)await readSrt(files[0]);
+    return;
+  }
+  await importFiles(files,lane,at);
 }));
 function caption(text,kind){
   pause();insert({...base(2,kind),text,size:kind==='text'?8:18,transition:'pop'});
@@ -312,6 +339,11 @@ function paint(target,t){
       const chars=Array.from(c.text);
       const text=c.transition==='type'?chars.slice(0,Math.ceil(chars.length*u)).join(''):c.text;
       const lines=text.split('\n');
+      if(c.subtitle){
+        const height=lines.length*W*size*.012;
+        const bottom=H*y/100+height/2;
+        if(bottom>H*.96)ctx.translate(0,H*.96-bottom);
+      }
       lines.forEach((line,i)=>{
         const lineY=(i-(lines.length-1)/2)*W*size*.012;
         if(c.subtitle){
@@ -742,6 +774,7 @@ $('speechOpen').onclick=safe(async()=>{
   $('sourceName').textContent=asr?'Đoạn đã chọn · '+selected.file.name:'Chọn video hoặc âm thanh trên timeline để nhận dạng.';
   $('voiceAt').textContent='Chèn tại '+time.toFixed(2)+' giây';
   $('speechMessage').textContent='';
+  updateSubInfo();
   $('speechBox').showModal();
   if(!$('voice').options.length){
     try{
@@ -763,10 +796,62 @@ $('srt').onclick=()=>{
   link.download=($('title').value.trim()||'Phụ đề')+'.srt';link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 };
+const languages={vi:'Tiếng Việt',en:'Tiếng Anh',zh:'Tiếng Trung',ja:'Tiếng Nhật',ko:'Tiếng Hàn',th:'Tiếng Thái',fr:'Tiếng Pháp',de:'Tiếng Đức',es:'Tiếng Tây Ban Nha',id:'Tiếng Indonesia',ru:'Tiếng Nga',pt:'Tiếng Bồ Đào Nha'};
+for(const [code,label] of Object.entries(languages)){
+  $('subFrom').add(new Option(label,code));
+  $('subTo').add(new Option(label,code));
+}
+let loadedSrt=null;
+function updateSubInfo(){
+  const existing=$('subSource').value==='timeline';
+  $('fileControls').hidden=existing;
+  const cues=existing?clips.filter(c=>c.subtitle):loadedSrt?.cues||[];
+  $('insertSrt').disabled=!cues.length;
+  $('insertSrt').textContent=existing?'Áp dụng cho phụ đề':'Chèn vào timeline';
+  $('subInfo').textContent=existing?cues.length+' dòng trên timeline. Dịch sẽ thay nội dung hiện tại, có thể hoàn tác.':
+    loadedSrt?loadedSrt.name+' · '+cues.length+' mục · '+cues.at(-1).end.toFixed(2)+' giây · '+cues[0].text.slice(0,90):
+    'Chọn hoặc thả tệp SRT vào đây. Có thể nhập phụ đề mà không cần cài AI.';
+  $('bilingual').disabled=!$('subTo').value;
+}
+for(const key of ['subSource','subFrom','subTo'])$(key).onchange=updateSubInfo;
+$('chooseSrt').onclick=()=>$('subFile').click();
+async function readSrt(file){
+  if(!file)return;
+  loadedSrt=null;$('subSource').value='file';
+  $('speechMessage').textContent='';
+  try{
+    if(!/\.srt$/i.test(file.name)||file.size>4000000)throw Error('Chọn một tệp .srt tối đa 4 MB.');
+    const cues=parseSrt(decodeSrt(await file.arrayBuffer()));
+    loadedSrt={name:file.name,cues};
+  }catch(e){$('speechMessage').textContent=e.message}
+  updateSubInfo();
+}
+$('subFile').onchange=()=>{const file=$('subFile').files[0];$('subFile').value='';return readSrt(file)};
+$('speechBox').addEventListener('drop',e=>{
+  if(!e.dataTransfer?.files.length)return;
+  e.preventDefault();e.stopPropagation();clearDrop();
+  if($('stopSpeech').hidden)readSrt(e.dataTransfer.files[0]);
+});
+async function subtitlesFor(cues,source,signal){
+  const target=$('subTo').value;
+  if(!target||target===source)return {display:cues,spoken:source==='vi'?cues:null};
+  $('speechMessage').textContent='Đang dịch '+cues.length+' mục sang '+languages[target]+'…';
+  const data=await request('/api/speech',JSON.stringify({mode:'translate',source,target,cues}),signal);
+  if(data.cues.length!==cues.length)throw Error('Số dòng dịch không khớp với phụ đề.');
+  const display=data.cues.map((c,i)=>({...c,text:$('bilingual').checked?cues[i].text+'\n'+c.text:c.text}));
+  return {display,spoken:source==='vi'?cues:target==='vi'?data.cues:null};
+}
 async function speechJob(mode){
-  const tts=mode==='tts',clip=selected,anchor=tts?time:clip?.start;
-  if(tts&&(!$('script').value.trim()||!$('voice').value)){
-    $('speechMessage').textContent='Chọn giọng đọc và nhập lời thoại trước khi tạo.';return;
+  const tts=mode==='tts',srt=mode==='srt',clip=selected;
+  const existing=srt&&$('subSource').value==='timeline';
+  const oldSubs=existing?clips.filter(c=>c.subtitle).sort((a,b)=>a.start-b.start):[];
+  const anchor=srt?(existing||$('subAnchor').value==='start'?0:time):tts?time:clip?.start;
+  const timed=srt&&$('makeVoice').checked;
+  if((tts||timed)&&!$('voice').value){
+    $('speechMessage').textContent='Hãy cài AI và chọn giọng đọc tiếng Việt.';return;
+  }
+  if(tts&&!$('script').value.trim()){
+    $('speechMessage').textContent='Nhập lời thoại trước khi tạo.';return;
   }
   const controller=new AbortController(),signal=controller.signal;
   const buttons=[...$('speechBox').querySelectorAll('button,input,select,textarea')].filter(b=>!b.disabled&&b.id!=='stopSpeech');
@@ -774,40 +859,71 @@ async function speechJob(mode){
   $('stopSpeech').hidden=false;
   $('stopSpeech').onclick=()=>controller.abort();
   $('speechBox').oncancel=e=>{e.preventDefault();controller.abort()};
-  $('speechMessage').textContent=tts?'Đang tạo giọng đọc từ kịch bản…':'Đang nhận dạng lời nói trong đoạn đã chọn…';
+  const message=t=>$('speechMessage').textContent=t;
+  const processSpeech=params=>request('/api/speech',JSON.stringify(params),signal);
   let voiceClip;
   try{
-    const params=tts?{mode,text:$('script').value.trim(),voice:$('voice').value,gap:Number($('gap').value)}
-      :{mode,mediaId:(await upload(clip,signal)).id,offset:clip.offset,length:clip.length,language:$('language').value};
-    const {cues,audio}=await request('/api/speech',JSON.stringify(params),signal);
-    if(tts){
+    let cues,audio,source=$('subFrom').value;
+    if(srt){
+      cues=existing?oldSubs.map(c=>({start:c.start,end:end(c),text:c.text})):loadedSrt?.cues;
+      if(!cues?.length)throw Error('Hãy chọn tệp SRT hoặc phụ đề trên timeline.');
+      if(existing&&!timed&&(!$('subTo').value||$('subTo').value===source))throw Error('Chọn ngôn ngữ đích hoặc bật tạo giọng.');
+      if(timed&&source!=='vi'&&$('subTo').value!=='vi')throw Error('VieNeu đọc tiếng Việt. Hãy chọn dịch sang tiếng Việt để tạo giọng.');
+    }else if(tts){
+      message('Đang tạo giọng đọc từ kịch bản…');source='vi';
+      ({cues,audio}=await processSpeech({mode,text:$('script').value.trim(),voice:$('voice').value,gap:Number($('gap').value)}));
+    }else{
+      message('Đang nhận dạng lời nói…');
+      if($('language').value==='vi')source='vi';
+      ({cues}=await processSpeech({mode,mediaId:(await upload(clip,signal)).id,offset:clip.offset,length:clip.length,language:$('language').value}));
+    }
+    if(mode==='asr' && languages[cues[0]?.language])source=cues[0].language;
+    const skipSubs=tts&&!$('withSubs').checked;
+    const {display,spoken}=skipSubs?{display:[]}:await subtitlesFor(cues,source,signal);
+    let audioStart=anchor;
+    if(timed){
+      message('Đang tạo giọng cho '+spoken.length+' mục theo thời gian SRT…');
+      const first=spoken[0].start;
+      audioStart+=first;
+      const aligned=spoken.map(c=>({start:c.start-first,end:c.end-first,text:c.text}));
+      ({audio}=await processSpeech({mode:'timed',voice:$('voice').value,cues:aligned}));
+    }
+    if(audio){
       const response=await fetch(audio.mediaUrl,{signal});
       if(!response.ok)throw Error('Không mở được giọng vừa tạo.');
       const file=new File([await response.blob()],audio.originalName,{type:'audio/wav'});
-      voiceClip=await prepare({...base(3,'audio'),file,start:anchor,volume:1,narration:true});
+      voiceClip=await prepare({...base(3,'audio'),file,start:audioStart,volume:1,narration:true});
       sources.set(file,audio);
     }
     signal.throwIfAborted();
-    const subs=tts&&!$('withSubs').checked?[]:cueClips(cues,anchor,tts?voiceClip.length:clip.length,$('aspect').value==='16:9')
-      .map(c=>({...base(2,'text'),...c}));
+    const limit=srt?Infinity:tts?voiceClip.length:clip.length;
+    const subs=cueClips(display,anchor,limit,$('aspect').value==='16:9').map(c=>({...base(2,'text'),...c}));
     if(!voiceClip&&!subs.length)throw Error('Không có phụ đề trong đoạn đã chọn.');
+    if(existing&&subs.length!==oldSubs.length)throw Error('Có phụ đề trống. Hãy sửa hoặc xóa trước khi xử lý.');
+    if(existing){
+      if($('subTo').value&&$('subTo').value!==source)oldSubs.forEach((c,i)=>c.text=subs[i].text);
+    }else clips.push(...subs);
     if(voiceClip)clips.push(voiceClip);
-    clips.push(...subs);
-    selected=voiceClip||subs[0];time=selected.start;
+    selected=voiceClip||oldSubs[0]||subs[0];time=selected.start;
     $('speechBox').close();refresh();
-    note((tts?'Đã thêm lời đọc. ':'')+'Đã tạo '+subs.length+' dòng phụ đề.');
+    root.querySelector('.clip.chosen')?.scrollIntoView({block:'nearest',inline:'nearest'});
+    note((voiceClip?'Đã thêm lời đọc. ':'')+(subs.length?(existing?'Đã xử lý ':'Đã thêm ')+subs.length+' dòng phụ đề.':''));
   }catch(e){
     if(voiceClip&&!clips.includes(voiceClip))release(voiceClip);
-    $('speechMessage').textContent=signal.aborted?'Đã hủy.':e.message;
+    message(signal.aborted?'Đã hủy.':e.message);
   }finally{
     buttons.forEach(b=>b.disabled=false);
     $('stopSpeech').hidden=true;
     $('speechBox').oncancel=null;
   }
 }
+$('insertSrt').onclick=()=>speechJob('srt');
+
+
 $('speak').onclick=()=>speechJob('tts');
 $('recognize').onclick=()=>speechJob('asr');
 
 refresh();savedEntry=historyLog.current;safe(list)();
+
 
 
